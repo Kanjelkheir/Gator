@@ -1,10 +1,15 @@
 package config
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kanjelkheir/Gator/internal/database"
 )
 
 const configFileName = ".gatorconfig.json"
@@ -73,7 +78,8 @@ func write(cfg *Config) error {
 }
 
 type State struct {
-	Config *Config
+	Db *database.Queries
+	Cfg *Config
 }
 
 type Command struct {
@@ -112,11 +118,45 @@ func HandlerLogin(s *State, cmd Command) error {
 	}
 	// get the username from the arguments
 	username := cmd.Arguments[1]
+	// check if the username is in the db
+	_, err := s.Db.GetUser(context.Background(),username)
+	if err != nil {
+		os.Exit(1)
+		return fmt.Errorf("You can't login to an account that doesn't exist")
+	}
 	// set the username in the config
-	err := s.Config.SetUser(username)
+	err = s.Cfg.SetUser(username)
 	if err != nil {
 		return err
 	}
 	fmt.Println("The user has been set.")
+	return nil
+}
+
+
+func HandlerRegister(s *State, cmd Command) error {
+	if len(cmd.Arguments) == 0 {
+		return errors.New("error, Name argument is not specified")
+	}
+	username := cmd.Arguments[1]
+	fmt.Println("username is ", username)
+	user_uuid := uuid.New().String()
+	created_at := time.Now()
+	updated_at := time.Now()
+	userParams := database.CreateUserParams{
+		ID: user_uuid,
+		CreatedAt: created_at,
+		UpdatedAt: updated_at,
+		Name: username,
+	}
+	user, err := s.Db.CreateUser(context.Background(), userParams)
+	if err != nil {
+		return err
+	}
+	err = s.Cfg.SetUser(username)
+	if err != nil {
+		return err
+	}
+	fmt.Println("User was created", user)
 	return nil
 }

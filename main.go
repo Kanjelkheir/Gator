@@ -1,15 +1,20 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 
 	"github.com/kanjelkheir/Gator/internal/config"
+	"github.com/kanjelkheir/Gator/internal/database"
+	_ "github.com/lib/pq"
 )
+
 
 func main() {
 	// Read the content of the config file
 	configuration, err := config.Read()
+	dbURL := configuration.DBUrl
 	if err != nil {
 		fmt.Println("error: ", err)
 	}
@@ -22,15 +27,28 @@ func main() {
 	}
 	arguments = arguments[1:]
 	fmt.Println(arguments)
-	
-	state := config.State{
-		Config: &configuration,
+
+	// open the database
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		fmt.Println("Error", err)
+		os.Exit(1)
 	}
+	dbQueries := database.New(db)
+
+	stateData := config.State{
+		Db: dbQueries,
+		Cfg: &configuration,
+	}	
+
 
 	commands := config.Commands{
 		Handlers: make(map[string]func(*config.State, config.Command) error),	
 	}
 	commands.Register("login", config.HandlerLogin)
+	commands.Register("register", config.HandlerRegister)
+
+	
 
 	// initialize and run the command
 	if len(arguments) == 0 {
@@ -43,7 +61,7 @@ func main() {
 		Arguments: arguments,
 	}
 
-	err = commands.Run(&state, command)
+	err = commands.Run(&stateData, command)
 	if err != nil {
 		fmt.Println(err)
 	}
