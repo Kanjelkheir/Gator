@@ -160,3 +160,30 @@ func HandlerRegister(s *State, cmd Command) error {
 	fmt.Println("User was created", user)
 	return nil
 }
+
+func HandlerReset(s *State, cmd Command) error {
+	err := s.Db.Reset(context.Background())	
+	if err != nil {
+		return err
+	}
+	fmt.Println("Users table reset successful!")
+	return nil
+}
+
+func HandlerUsers(s *State, cmd Command) error {
+	current_user := s.Cfg.Current_user_name
+	users, err := s.Db.GetUsers(context.Background())
+	if err != nil {
+		return err
+	}
+
+	for i := range users {
+		if users[i] == current_user {
+			fmt.Println("*", users[i], "(current)")
+			continue
+		}
+		fmt.Println("*", users[i])
+	}
+
+	return nil
+}
