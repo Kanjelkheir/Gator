@@ -45,10 +45,14 @@ func main() {
 	commands := config.Commands{
 		Handlers: make(map[string]func(*config.State, config.Command) error),	
 	}
-	commands.Register("login", config.HandlerLogin)
+	commands.Register("login", config.MiddlewareLoggedIn(config.HandlerLogin))
 	commands.Register("register", config.HandlerRegister)
 	commands.Register("reset", config.HandlerReset)
 	commands.Register("users", config.HandlerUsers)
+	commands.Register("addfeed", config.MiddlewareLoggedIn(config.HandlerAddFeed))
+	commands.Register("feeds", config.HandlerFeeds)
+	commands.Register("follow", config.MiddlewareLoggedIn(config.HandlerFollow))
+	commands.Register("following", config.MiddlewareLoggedIn(config.HandlerFollowing))
 
 
 	// initialize and run the command
@@ -66,6 +70,7 @@ func main() {
 	if err != nil {
 		fmt.Println(err)
 	}
+
 
 	fmt.Println(configuration.DBUrl, configuration.Current_user_name)
 }

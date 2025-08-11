@@ -7,5 +7,6 @@ create table users(
 );
 
 
+
 -- +goose Down
 drop table users;

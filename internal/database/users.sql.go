@@ -7,8 +7,108 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
+
+const createFeed = `-- name: CreateFeed :one
+insert into feeds (id, created_at, uploaded_at, name, url, user_id)
+values (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6
+)
+returning id, created_at, uploaded_at, name, url, user_id
+`
+
+type CreateFeedParams struct {
+	ID         int32
+	CreatedAt  time.Time
+	UploadedAt time.Time
+	Name       string
+	Url        sql.NullString
+	UserID     string
+}
+
+func (q *Queries) CreateFeed(ctx context.Context, arg CreateFeedParams) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, createFeed,
+		arg.ID,
+		arg.CreatedAt,
+		arg.UploadedAt,
+		arg.Name,
+		arg.Url,
+		arg.UserID,
+	)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UploadedAt,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
+	)
+	return i, err
+}
+
+const createFeedFollow = `-- name: CreateFeedFollow :one
+with inserted_feed_follow as (insert into feed_follows (created_at, updated_at, user_id, feed_id)
+values (
+    $1,
+    $2,
+    $3,
+    $4
+) returning id, created_at, updated_at, user_id, feed_id)
+select  inserted_feed_follow.id, inserted_feed_follow.created_at, inserted_feed_follow.updated_at, inserted_feed_follow.user_id, inserted_feed_follow.feed_id,
+feeds.name as feed_name,
+users.name as user_name,
+users.name as user_name
+from inserted_feed_follow
+inner join feeds on inserted_feed_follow.feed_id = feeds.id
+inner join users on inserted_feed_follow.user_id = users.id
+`
+
+type CreateFeedFollowParams struct {
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	UserID    string
+	FeedID    int32
+}
+
+type CreateFeedFollowRow struct {
+	ID         int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	UserID     string
+	FeedID     int32
+	FeedName   string
+	UserName   string
+	UserName_2 string
+}
+
+func (q *Queries) CreateFeedFollow(ctx context.Context, arg CreateFeedFollowParams) (CreateFeedFollowRow, error) {
+	row := q.db.QueryRowContext(ctx, createFeedFollow,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+		arg.UserID,
+		arg.FeedID,
+	)
+	var i CreateFeedFollowRow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserID,
+		&i.FeedID,
+		&i.FeedName,
+		&i.UserName,
+		&i.UserName_2,
+	)
+	return i, err
+}
 
 const createUser = `-- name: CreateUser :one
 insert into users (id, created_at, updated_at, name)
@@ -41,6 +141,121 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Name,
+	)
+	return i, err
+}
+
+const getFeedFollow = `-- name: GetFeedFollow :one
+SELECT id, created_at, updated_at, user_id, feed_id FROM feed_follows WHERE user_id = $1 AND feed_id = $2
+`
+
+type GetFeedFollowParams struct {
+	UserID string
+	FeedID int32
+}
+
+func (q *Queries) GetFeedFollow(ctx context.Context, arg GetFeedFollowParams) (FeedFollow, error) {
+	row := q.db.QueryRowContext(ctx, getFeedFollow, arg.UserID, arg.FeedID)
+	var i FeedFollow
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserID,
+		&i.FeedID,
+	)
+	return i, err
+}
+
+const getFeedFollowsForUser = `-- name: GetFeedFollowsForUser :many
+SELECT feeds.url, feeds.name, users.name AS user_name
+FROM users
+INNER JOIN feeds ON users.id = feeds.user_id
+where users.id = $1
+`
+
+type GetFeedFollowsForUserRow struct {
+	Url      sql.NullString
+	Name     string
+	UserName string
+}
+
+func (q *Queries) GetFeedFollowsForUser(ctx context.Context, id string) ([]GetFeedFollowsForUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetFeedFollowsForUserRow
+	for rows.Next() {
+		var i GetFeedFollowsForUserRow
+		if err := rows.Scan(&i.Url, &i.Name, &i.UserName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getFeeds = `-- name: GetFeeds :many
+select feeds.id, feeds.name, feeds.url, users.name from feeds left join users on feeds.user_id = users.id
+`
+
+type GetFeedsRow struct {
+	ID     int32
+	Name   string
+	Url    sql.NullString
+	Name_2 sql.NullString
+}
+
+func (q *Queries) GetFeeds(ctx context.Context) ([]GetFeedsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeeds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetFeedsRow
+	for rows.Next() {
+		var i GetFeedsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Url,
+			&i.Name_2,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getFeedsByUrl = `-- name: GetFeedsByUrl :one
+select id, created_at, uploaded_at, name, url, user_id from feeds where url = $1
+`
+
+func (q *Queries) GetFeedsByUrl(ctx context.Context, url sql.NullString) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, getFeedsByUrl, url)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UploadedAt,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
 	)
 	return i, err
 }

@@ -5,8 +5,26 @@
 package database
 
 import (
+	"database/sql"
 	"time"
 )
+
+type Feed struct {
+	ID         int32
+	CreatedAt  time.Time
+	UploadedAt time.Time
+	Name       string
+	Url        sql.NullString
+	UserID     string
+}
+
+type FeedFollow struct {
+	ID        int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	UserID    string
+	FeedID    int32
+}
 
 type User struct {
 	ID        string
