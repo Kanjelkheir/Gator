@@ -145,6 +145,22 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteFeedFollow = `-- name: DeleteFeedFollow :exec
+delete from feed_follows
+where feed_follows.user_id = $2
+and feed_follows.feed_id = (select id from feeds where url = $1)
+`
+
+type DeleteFeedFollowParams struct {
+	Url    sql.NullString
+	UserID string
+}
+
+func (q *Queries) DeleteFeedFollow(ctx context.Context, arg DeleteFeedFollowParams) error {
+	_, err := q.db.ExecContext(ctx, deleteFeedFollow, arg.Url, arg.UserID)
+	return err
+}
+
 const getFeedFollow = `-- name: GetFeedFollow :one
 SELECT id, created_at, updated_at, user_id, feed_id FROM feed_follows WHERE user_id = $1 AND feed_id = $2
 `
@@ -168,10 +184,10 @@ func (q *Queries) GetFeedFollow(ctx context.Context, arg GetFeedFollowParams) (F
 }
 
 const getFeedFollowsForUser = `-- name: GetFeedFollowsForUser :many
-SELECT feeds.url, feeds.name, users.name AS user_name
-FROM users
-INNER JOIN feeds ON users.id = feeds.user_id
-where users.id = $1
+select feeds.url, feeds.name, users.name as user_name from users  
+inner join feed_follows on users.id = feed_follows.user_id
+inner join feeds on feed_follows.feed_id = feeds.id
+where feed_follows.user_id = $1
 `
 
 type GetFeedFollowsForUserRow struct {
@@ -180,8 +196,8 @@ type GetFeedFollowsForUserRow struct {
 	UserName string
 }
 
-func (q *Queries) GetFeedFollowsForUser(ctx context.Context, id string) ([]GetFeedFollowsForUserRow, error) {
-	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, id)
+func (q *Queries) GetFeedFollowsForUser(ctx context.Context, userID string) ([]GetFeedFollowsForUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getFeedFollowsForUser, userID)
 	if err != nil {
 		return nil, err
 	}

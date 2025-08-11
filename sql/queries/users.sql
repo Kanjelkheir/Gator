@@ -52,10 +52,17 @@ inner join users on inserted_feed_follow.user_id = users.id;
 select * from feeds where url = $1;
 
 -- name: GetFeedFollowsForUser :many
-SELECT feeds.url, feeds.name, users.name AS user_name
-FROM users
-INNER JOIN feeds ON users.id = feeds.user_id
-where users.id = $1;
+select feeds.url, feeds.name, users.name as user_name from users  
+inner join feed_follows on users.id = feed_follows.user_id
+inner join feeds on feed_follows.feed_id = feeds.id
+where feed_follows.user_id = $1;
+
 
 -- name: GetFeedFollow :one
 SELECT * FROM feed_follows WHERE user_id = $1 AND feed_id = $2;
+
+
+-- name: DeleteFeedFollow :exec
+delete from feed_follows
+where feed_follows.user_id = $2
+and feed_follows.feed_id = (select id from feeds where url = $1);

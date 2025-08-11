@@ -20,7 +20,7 @@ import (
 const configFileName = ".gatorconfig.json"
 
 type Config struct {
-	DBUrl string `json:"db_url"`
+	DBUrl             string `json:"db_url"`
 	Current_user_name string `json:"current_user_name"`
 }
 
@@ -63,7 +63,6 @@ func getConfigFilePath() (string, error) {
 	return home + "/" + configFileName, nil
 }
 
-
 func write(cfg *Config) error {
 	// encode the config file as a json blob buffer
 	data, err := json.Marshal(cfg)
@@ -83,17 +82,17 @@ func write(cfg *Config) error {
 }
 
 type State struct {
-	Db *database.Queries
+	Db  *database.Queries
 	Cfg *Config
 }
 
 type Command struct {
-	Name string
+	Name      string
 	Arguments []string
 }
 
 type Commands struct {
-	Handlers map[string]func(*State, Command) error 
+	Handlers map[string]func(*State, Command) error
 }
 
 func (c *Commands) Run(s *State, cmd Command) error {
@@ -124,7 +123,7 @@ func HandlerLogin(s *State, cmd Command, user database.User) error {
 	// get the username from the arguments
 	username := cmd.Arguments[1]
 	// check if the username is in the db - done by middleware
-	
+
 	// set the username in the config
 	err := s.Cfg.SetUser(username)
 	if err != nil {
@@ -133,7 +132,6 @@ func HandlerLogin(s *State, cmd Command, user database.User) error {
 	fmt.Println("The user has been set.")
 	return nil
 }
-
 
 func HandlerRegister(s *State, cmd Command) error {
 	if len(cmd.Arguments) == 0 {
@@ -145,10 +143,10 @@ func HandlerRegister(s *State, cmd Command) error {
 	created_at := time.Now()
 	updated_at := time.Now()
 	userParams := database.CreateUserParams{
-		ID: user_uuid,
+		ID:        user_uuid,
 		CreatedAt: created_at,
 		UpdatedAt: updated_at,
-		Name: username,
+		Name:      username,
 	}
 	user, err := s.Db.CreateUser(context.Background(), userParams)
 	if err != nil {
@@ -163,7 +161,7 @@ func HandlerRegister(s *State, cmd Command) error {
 }
 
 func HandlerReset(s *State, cmd Command) error {
-	err := s.Db.Reset(context.Background())	
+	err := s.Db.Reset(context.Background())
 	if err != nil {
 		return err
 	}
@@ -205,13 +203,12 @@ type RSSItem struct {
 	PubDate     string `xml:"pubDate"`
 }
 
-
 func FetchFeed(ctx context.Context, feedURL string) (*RSSFeed, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", feedURL, nil)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	req.Header.Set("User-Agent", "gator")
 
 	client := http.Client{}
@@ -219,7 +216,6 @@ func FetchFeed(ctx context.Context, feedURL string) (*RSSFeed, error) {
 	if err != nil {
 		return nil, err
 	}
-
 
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
@@ -233,7 +229,7 @@ func FetchFeed(ctx context.Context, feedURL string) (*RSSFeed, error) {
 	if err := xml.Unmarshal([]byte(xmlData), &feed); err != nil {
 		return nil, err
 	}
-	
+
 	return &feed, nil
 }
 
@@ -257,18 +253,18 @@ func HandlerAddFeed(s *State, cmd Command, user database.User) error {
 	url := cmd.Arguments[2]
 
 	// get the user data
-	
+
 	user_id := user.ID
 
 	// get the required params to create a new feed
-	params := database.CreateFeedParams {
-		ID: 1,
-		CreatedAt: time.Now(),
+	params := database.CreateFeedParams{
+		ID:         1,
+		CreatedAt:  time.Now(),
 		UploadedAt: time.Now(),
-		Name: name,
-		Url: sql.NullString{String: url, Valid: true},
-		UserID: user_id,
-	} 
+		Name:       name,
+		Url:        sql.NullString{String: url, Valid: true},
+		UserID:     user_id,
+	}
 	// create the feed
 	feed, err := s.Db.CreateFeed(context.Background(), params)
 	if err != nil {
@@ -276,11 +272,11 @@ func HandlerAddFeed(s *State, cmd Command, user database.User) error {
 	}
 
 	// create a feed follow record
-	follow_params := database.CreateFeedFollowParams {
+	follow_params := database.CreateFeedFollowParams{
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
-		UserID: user_id,
-		FeedID: feed.ID,
+		UserID:    user_id,
+		FeedID:    feed.ID,
 	}
 	_, err = s.Db.CreateFeedFollow(context.Background(), follow_params)
 	if err != nil {
@@ -288,13 +284,13 @@ func HandlerAddFeed(s *State, cmd Command, user database.User) error {
 	}
 
 	fmt.Println("feed:", feed)
-	
+
 	return nil
 }
 
 func HandlerFeeds(s *State, cmd Command) error {
 	// Run the GetFields function to get all the fields including the owners name
-	feeds, err := s.Db.GetFeeds(context.Background())	
+	feeds, err := s.Db.GetFeeds(context.Background())
 	if err != nil {
 		return err
 	}
@@ -306,7 +302,6 @@ func HandlerFeeds(s *State, cmd Command) error {
 	return nil
 }
 
-
 func HandlerFollow(s *State, cmd Command, user database.User) error {
 	// parse the arguments and get the url.
 	if len(cmd.Arguments) != 2 {
@@ -314,7 +309,6 @@ func HandlerFollow(s *State, cmd Command, user database.User) error {
 	}
 	url := cmd.Arguments[1]
 
-	
 	user_id := user.ID
 	// get the feed id
 	feeds, err := s.Db.GetFeeds(context.Background())
@@ -346,8 +340,8 @@ func HandlerFollow(s *State, cmd Command, user database.User) error {
 	params := database.CreateFeedFollowParams{
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
-		UserID: user_id,
-		FeedID: int32(feedID),
+		UserID:    user_id,
+		FeedID:    int32(feedID),
 	}
 	var feed_follow_data database.CreateFeedFollowRow
 	feed_follow_data, err = s.Db.CreateFeedFollow(context.Background(), params)
@@ -359,7 +353,7 @@ func HandlerFollow(s *State, cmd Command, user database.User) error {
 		return err
 	}
 
-	fmt.Println(feed_follow_data.FeedName,feed_follow_data.UserName)
+	fmt.Println(feed_follow_data.FeedName, feed_follow_data.UserName)
 	fmt.Println(feeds_data)
 	return nil
 }
@@ -373,6 +367,26 @@ func HandlerFollowing(s *State, cmd Command, user database.User) error {
 
 	for _, follow := range follows {
 		fmt.Println(follow.Name)
+	}
+
+	return nil
+}
+
+func HandlerUnfollow(s *State, cmd Command, user database.User) error {
+	if len(cmd.Arguments) != 2 {
+		return fmt.Errorf("invalid arguments")
+	}
+
+	url := cmd.Arguments[1]
+
+	params := database.DeleteFeedFollowParams {
+		Url: sql.NullString{String: url, Valid: true},
+		UserID: user.ID,
+	}
+
+	err := s.Db.DeleteFeedFollow(context.Background(), params)
+	if err != nil {
+		return err
 	}
 
 	return nil
