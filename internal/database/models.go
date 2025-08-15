@@ -10,12 +10,13 @@ import (
 )
 
 type Feed struct {
-	ID         int32
-	CreatedAt  time.Time
-	UploadedAt time.Time
-	Name       string
-	Url        sql.NullString
-	UserID     string
+	ID            int32
+	CreatedAt     time.Time
+	UploadedAt    time.Time
+	Name          string
+	Url           sql.NullString
+	UserID        string
+	LastFetchedAt sql.NullTime
 }
 
 type FeedFollow struct {

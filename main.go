@@ -54,6 +54,8 @@ func main() {
 	commands.Register("follow", config.MiddlewareLoggedIn(config.HandlerFollow))
 	commands.Register("following", config.MiddlewareLoggedIn(config.HandlerFollowing))
 	commands.Register("unfollow", config.MiddlewareLoggedIn(config.HandlerUnfollow))
+	commands.Register("agg", config.HandlerAgg)
+
 
 
 	// initialize and run the command

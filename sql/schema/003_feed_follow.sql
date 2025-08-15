@@ -12,3 +12,5 @@ create table feed_follows (
     unique(user_id, feed_id)
 );
 
+-- +goose Down
+Drop table feed_follows;

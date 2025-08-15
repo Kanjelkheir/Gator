@@ -1,6 +1,6 @@
 -- +goose Up
 create table feeds (
-    id integer primary key,
+    id serial primary key,
     created_at timestamp not null,
     uploaded_at timestamp not null,
     name varchar(255) not null,

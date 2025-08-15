@@ -21,7 +21,7 @@ values (
     $5,
     $6
 )
-returning id, created_at, uploaded_at, name, url, user_id
+returning id, created_at, uploaded_at, name, url, user_id, last_fetched_at
 `
 
 type CreateFeedParams struct {
@@ -50,6 +50,7 @@ func (q *Queries) CreateFeed(ctx context.Context, arg CreateFeedParams) (Feed, e
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
 	)
 	return i, err
 }
@@ -259,7 +260,7 @@ func (q *Queries) GetFeeds(ctx context.Context) ([]GetFeedsRow, error) {
 }
 
 const getFeedsByUrl = `-- name: GetFeedsByUrl :one
-select id, created_at, uploaded_at, name, url, user_id from feeds where url = $1
+select id, created_at, uploaded_at, name, url, user_id, last_fetched_at from feeds where url = $1
 `
 
 func (q *Queries) GetFeedsByUrl(ctx context.Context, url sql.NullString) (Feed, error) {
@@ -272,6 +273,26 @@ func (q *Queries) GetFeedsByUrl(ctx context.Context, url sql.NullString) (Feed, 
 		&i.Name,
 		&i.Url,
 		&i.UserID,
+		&i.LastFetchedAt,
+	)
+	return i, err
+}
+
+const getNextFeedToFetch = `-- name: GetNextFeedToFetch :one
+select id, created_at, uploaded_at, name, url, user_id, last_fetched_at from feeds order by id desc limit 1
+`
+
+func (q *Queries) GetNextFeedToFetch(ctx context.Context) (Feed, error) {
+	row := q.db.QueryRowContext(ctx, getNextFeedToFetch)
+	var i Feed
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UploadedAt,
+		&i.Name,
+		&i.Url,
+		&i.UserID,
+		&i.LastFetchedAt,
 	)
 	return i, err
 }
@@ -317,6 +338,16 @@ func (q *Queries) GetUsers(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const markFeedFetched = `-- name: MarkFeedFetched :exec
+update feeds
+set last_fetched_at = $1
+`
+
+func (q *Queries) MarkFeedFetched(ctx context.Context, lastFetchedAt sql.NullTime) error {
+	_, err := q.db.ExecContext(ctx, markFeedFetched, lastFetchedAt)
+	return err
 }
 
 const reset = `-- name: Reset :exec

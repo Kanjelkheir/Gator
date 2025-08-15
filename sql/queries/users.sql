@@ -66,3 +66,11 @@ SELECT * FROM feed_follows WHERE user_id = $1 AND feed_id = $2;
 delete from feed_follows
 where feed_follows.user_id = $2
 and feed_follows.feed_id = (select id from feeds where url = $1);
+
+
+-- name: MarkFeedFetched :exec
+update feeds
+set last_fetched_at = $1;
+
+-- name: GetNextFeedToFetch :one
+select * from feeds order by id desc limit 1;

@@ -232,75 +232,8 @@ func FetchFeed(ctx context.Context, feedURL string) (*RSSFeed, error) {
 
 	return &feed, nil
 }
+	
 
-func Agg() {
-	feed_url := "https://www.wagslane.dev/index.xml"
-	feed, err := FetchFeed(context.Background(), feed_url)
-	if err != nil {
-		fmt.Println(err)
-	}
-	fmt.Println(feed)
-}
-
-func HandlerAddFeed(s *State, cmd Command, user database.User) error {
-	// check if the cli arguments take 2 arguments
-	if len(cmd.Arguments) != 3 {
-		return fmt.Errorf("invalid arguments")
-	}
-
-	// take the name and the url
-	name := cmd.Arguments[1]
-	url := cmd.Arguments[2]
-
-	// get the user data
-
-	user_id := user.ID
-
-	// get the required params to create a new feed
-	params := database.CreateFeedParams{
-		ID:         1,
-		CreatedAt:  time.Now(),
-		UploadedAt: time.Now(),
-		Name:       name,
-		Url:        sql.NullString{String: url, Valid: true},
-		UserID:     user_id,
-	}
-	// create the feed
-	feed, err := s.Db.CreateFeed(context.Background(), params)
-	if err != nil {
-		return err
-	}
-
-	// create a feed follow record
-	follow_params := database.CreateFeedFollowParams{
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
-		UserID:    user_id,
-		FeedID:    feed.ID,
-	}
-	_, err = s.Db.CreateFeedFollow(context.Background(), follow_params)
-	if err != nil {
-		return err
-	}
-
-	fmt.Println("feed:", feed)
-
-	return nil
-}
-
-func HandlerFeeds(s *State, cmd Command) error {
-	// Run the GetFields function to get all the fields including the owners name
-	feeds, err := s.Db.GetFeeds(context.Background())
-	if err != nil {
-		return err
-	}
-
-	for feed := range feeds {
-		fmt.Println(feeds[feed])
-	}
-
-	return nil
-}
 
 func HandlerFollow(s *State, cmd Command, user database.User) error {
 	// parse the arguments and get the url.
@@ -323,9 +256,6 @@ func HandlerFollow(s *State, cmd Command, user database.User) error {
 		}
 	}
 
-	if feedID == 0 {
-		return fmt.Errorf("feed not found for URL: %s", url)
-	}
 
 	// Check if the feed follow already exists
 	_, err = s.Db.GetFeedFollow(context.Background(), database.GetFeedFollowParams{
@@ -402,4 +332,112 @@ func MiddlewareLoggedIn(handler func(*State, Command, database.User) error) func
 
 		return handler(s, cmd, user)
 	}
+}
+
+
+func scrapeFeeds(s *State, cmd Command) error {
+	nextfeed, err := s.Db.GetNextFeedToFetch(context.Background())
+	if err != nil {
+		return err
+	}
+
+
+	err = s.Db.MarkFeedFetched(context.Background(), sql.NullTime{Time: time.Now(), Valid: true})	
+	if err != nil {
+		return err
+	}
+
+	
+	
+	feed, err := FetchFeed(context.Background(), nextfeed.Url.String);
+	if err != nil {
+		return err
+	}	
+
+	items := feed.Channel.Item;
+	for _, item := range items {
+		fmt.Println(item.Title)
+	}
+
+	return nil
+
+}
+
+func HandlerAgg(s *State, cmd Command) error {
+	if len(cmd.Arguments) != 2 {
+		return fmt.Errorf("invalid arguments")
+	}
+
+	time_between_reqs, err := time.ParseDuration(cmd.Arguments[1])
+	if err != nil {
+		return err
+	}
+
+	fmt.Println("Collecting feeds every ", time_between_reqs)
+
+	ticker := time.NewTicker(time_between_reqs)
+
+	for ; ; <-ticker.C {
+		scrapeFeeds(s, cmd)
+	}
+}
+
+
+func HandlerAddFeed(s *State, cmd Command, user database.User) error {
+	// check if the cli arguments take 2 arguments
+	if len(cmd.Arguments) != 3 {
+		return fmt.Errorf("invalid arguments")
+	}
+
+	// take the name and the url
+	name := cmd.Arguments[1]
+	url := cmd.Arguments[2]
+
+	// get the user data
+
+	user_id := user.ID
+
+	// get the required params to create a new feed
+	params := database.CreateFeedParams{
+		CreatedAt:  time.Now(),
+		UploadedAt: time.Now(),
+		Name:       name,
+		Url:        sql.NullString{String: url, Valid: true},
+		UserID:     user_id,
+	}
+	// create the feed
+	feed, err := s.Db.CreateFeed(context.Background(), params)
+	if err != nil {
+		return err
+	}
+
+	// create a feed follow record
+	follow_params := database.CreateFeedFollowParams{
+		CreatedAt: time.Now(),
+		UpdatedAt: time.Now(),
+		UserID:    user_id,
+		FeedID:    feed.ID,
+	}
+	_, err = s.Db.CreateFeedFollow(context.Background(), follow_params)
+	if err != nil {
+		return err
+	}
+
+	fmt.Println("feed:", feed)
+
+	return nil
+}
+
+func HandlerFeeds(s *State, cmd Command) error {
+	// Run the GetFields function to get all the fields including the owners name
+	feeds, err := s.Db.GetFeeds(context.Background())
+	if err != nil {
+		return err
+	}
+	
+	for _, feed := range feeds {
+		fmt.Println(feed.ID, feed.Name, feed.Name_2, feed.Url)
+	}
+
+	return nil
 }
